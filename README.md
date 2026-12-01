@@ -161,9 +161,9 @@ Run read-only checks first, show me the plan, and wait for my confirmation befor
 
 The two REALITY target features are mutually exclusive; `domain-endpoint` enables neither and can be combined with either and `ports-high`. `ports-443` is a new-installation default alias, conflicts with `ports-high`, and does not authorize migration. A domain or target parameter alone does not select a feature. A shared ASN or subnet is not a security guarantee.
 
-其他可选功能包括测速、额外协议、防火墙、SSH 加固、网络调优、面板和私有订阅；完整代码、组合限制和执行规则见 [Optional features](SKILL.md#optional-features) 与 [Expert domain and REALITY target contract](SKILL.md#expert-domain-and-reality-target-contract)。
+其他可选功能包括测速、额外协议、防火墙、SSH 加固、网络调优、面板和私有订阅；完整代码、组合限制和执行规则见 [Optional features](references/optional-features.md) 与 [Expert domain and REALITY target contract](references/expert-domain-reality.md)。
 
-Other options include benchmarks, extra protocols, firewall and SSH changes, tuning, panels, and private subscriptions. See [Optional features](SKILL.md#optional-features) and the [domain and REALITY contract](SKILL.md#expert-domain-and-reality-target-contract) for all IDs and constraints.
+Other options include benchmarks, extra protocols, firewall and SSH changes, tuning, panels, and private subscriptions. See [Optional features](references/optional-features.md) and the [domain and REALITY contract](references/expert-domain-reality.md) for all IDs and constraints.
 
 ## 真实使用截图 / Real session screenshots
 
@@ -184,6 +184,10 @@ Other options include benchmarks, extra protocols, firewall and SSH changes, tun
 ## 安全与文档 / Security and documentation
 
 - [SKILL.md](SKILL.md)：执行规范、账户初始化、SSH 检查、证书验证与可选功能。Execution contract, account initialization, SSH checks, certificate verification, and optional features.
+- [references/](references/)：按需读取的权威细则——账户初始化、SSH 预检、可选功能、高手域名/REALITY 契约、排障索引与部署记录模板。Routed references read on demand: account initialization, SSH prechecks, optional features, the expert domain/REALITY contract, a troubleshooting index, and the deployment-record template.
+- [scripts/](scripts/)：`audit.sh` / `verify.sh` 只读采集与验收脚本，`gen_client.py` 确定性生成客户端文件。Read-only audit/verify scripts plus a deterministic client-file generator.
+- [evals/evals.json](evals/evals.json)：行为评测场景，配合 [验收用例](tests/) 使用。Behavioural evaluation scenarios, alongside the acceptance material in tests/.
+- SKILL.md 已拆分为瘦核心 + references：满足“新手模式 + 全新服务器 + 全部默认 + 客户端已定”时走其中的 **Default fast lane**（合并问答与确认轮次，不删任何安全检查）。SKILL.md is now a slim core plus routed references; eligible default deployments follow its Default fast lane (fewer rounds, no safety check removed).
 - [验收用例 / Acceptance scenarios](tests/)：离线契约及验收材料，不能替代真实部署验证。Offline contracts and acceptance material do not prove a real deployment.
 - 分享日志前移除密码、私钥、UUID、订阅链接、真实 IP 等敏感信息；安全问题请通过 GitHub 私下联系维护者。Remove secrets and identifying server details before sharing logs; report security issues privately to the maintainer through GitHub.
 
