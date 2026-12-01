@@ -27,9 +27,13 @@ ISSUES = {"verify_external_client", "verify_family", "verify_provider_rules", "s
 GENESIS = "0" * 64
 
 
+class RecordError(ValueError):
+    """Safe operator-facing reason containing no record values."""
+
+
 def require(condition, reason="invalid record schema or value"):
     if not condition:
-        raise ValueError(reason)
+        raise RecordError(reason)
 
 
 def utc_today():
@@ -123,9 +127,9 @@ def match(latest, alias, port, key):
     named = latest.get(alias)
     aliases = {label for label, (_, r) in latest.items() if r["host_key"] == key}
     if aliases - {alias}:
-        raise ValueError("ambiguous host identity")
+        raise RecordError("ambiguous host identity")
     if named and (named[1]["ssh_port"], named[1]["host_key"]) != (port, key):
-        raise ValueError("alias or host identity mismatch")
+        raise RecordError("alias or host identity mismatch")
     return named
 
 
@@ -165,6 +169,9 @@ def main():
         write_bundle(a.store / revision, {"record.json": json.dumps(new, indent=2) + "\n"})
         print("SAVED revision=" + revision, "head=" + new["digest"])
         return 0
+    except RecordError as exc:
+        print("UNKNOWN record:", exc, file=sys.stderr)
+        return 2
     except (OSError, ValueError, KeyError, TypeError, RecursionError):
         print("UNKNOWN record: verify private paths, schema, identity and history; repeat lookup before updating",
               file=sys.stderr)

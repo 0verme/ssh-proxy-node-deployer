@@ -58,4 +58,3 @@ class EvalTests(unittest.TestCase):
             self.assertEqual(grade().returncode, 1)
             response["run"]["repetition"] = 3
             self.assertEqual(grade().returncode, 2)
-

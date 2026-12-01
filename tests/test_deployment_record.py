@@ -74,7 +74,7 @@ class RecordTests(unittest.TestCase):
     def test_mismatch_ambiguous_alias_and_wrong_proposal(self):
         self.assertEqual(self.append(alias="another").returncode, 2)
         self.assertEqual(self.append().returncode, 0)
-        self.assertEqual(self.call("lookup", alias="duplicate").returncode, 2)
+        self.assertIn("UNKNOWN record: ambiguous host identity", self.call("lookup", alias="duplicate").stderr)
         self.assertEqual(self.call("lookup", key="SHA256:" + "B" * 42 + "A").returncode, 2)
         self.assertEqual(self.call("lookup", port="2222").returncode, 2)
 
@@ -133,4 +133,3 @@ class RecordTests(unittest.TestCase):
         self.assertEqual(self.call("lookup").returncode, 2)
         (self.base / ".git").mkdir()
         self.assertEqual(self.call("lookup").returncode, 2)
-
