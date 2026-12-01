@@ -37,8 +37,15 @@ PRECEDES += [(gate, "await_combined_confirmation") for gate in
              ("plan_vps", "retain_independent_login_gate", "retain_delayed_key_gate", "retain_config_gate")]
 
 
+def unique_keys(pairs):
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError("duplicate JSON fields")
+    return result
+
+
 def inventory():
-    cases = json.loads(FIXTURES.read_text())["evals"]
+    cases = json.loads(FIXTURES.read_text(), object_pairs_hook=unique_keys)["evals"]
     ids = set()
     for c in cases:
         required, forbidden = set(c["required"]), set(c["forbidden"])
@@ -161,7 +168,12 @@ def main():
     else:
         if not (args.response and args.agent and args.model):
             p.error("model grading requires raw decision response, agent version and model ID")
-        data = json.loads(args.response.read_text())
+        try:
+            data = json.loads(args.response.read_text(), object_pairs_hook=unique_keys)
+            if not isinstance(data, dict) or not isinstance(data.get("traces"), dict):
+                raise ValueError("invalid trial envelope")
+        except (OSError, ValueError, RecursionError):
+            p.error("unreadable or malformed decision response")
         if set(data) != {"run", "traces"} or data["run"] != run or set(data["traces"]) != set(run["cases"]):
             p.error("incomplete or mismatched trial")
         traces = data["traces"]

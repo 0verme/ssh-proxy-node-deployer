@@ -8,9 +8,10 @@ import sys
 from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
-RUNTIME = ("SKILL.md", "agents", "references", "scripts", "tools/check_package.py")
+RUNTIME = ("SKILL.md", "README.md", "agents", "references", "scripts", "tools", "evals")
 REQUIRED = {
-    "SKILL.md", "agents/openai.yaml", "tools/check_package.py",
+    "SKILL.md", "README.md", "agents/openai.yaml", "tools/check_package.py",
+    "evals/README.md", "evals/run.py", "evals/evals.json",
     *("scripts/" + name for name in ("audit.sh", "verify.sh", "host_checks.py",
                                       "gen_client.py", "private_files.py", "deployment_record.py")),
     *("references/" + name + ".md" for name in (
@@ -46,12 +47,12 @@ def check(root, pin):
         data = (root / name).read_bytes()
         if hashlib.sha1(b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest() != oid:
             raise ValueError("revision mismatch: " + name)
-    for doc in [root / "README.md", root / "SKILL.md", *(root / "references").glob("*.md")]:
+    for doc in (root / name for name in entries if name.endswith(".md")):
         for target in re.findall(r"\]\(([^()\s]+)\)", doc.read_text(encoding="utf-8")):
             link = urlsplit(target)
-            if link.scheme or not link.path:
+            if link.scheme:
                 continue
-            dest = (doc.parent / unquote(link.path)).resolve()
+            dest = (doc.parent / unquote(link.path)).resolve() if link.path else doc
             if not dest.is_relative_to(root) or not dest.exists():
                 raise ValueError("broken reference in " + doc.name + ": " + target)
             if link.fragment and dest.suffix == ".md":

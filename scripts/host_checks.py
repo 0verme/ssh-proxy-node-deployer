@@ -207,7 +207,9 @@ def running_check(root, pid, config, binary):
             files.add(path)
         elif flag == "-C" and stat.S_ISDIR(mode):
             for item in path.iterdir():
-                if item.suffix == ".json" and stat.S_ISREG(inspect(item)):
+                if item.suffix == ".json":
+                    if not stat.S_ISREG(inspect(item)):
+                        raise Unknown("non-regular configuration directory member")
                     files.add(item)
         else:
             raise Unknown("unexpected configuration source type")

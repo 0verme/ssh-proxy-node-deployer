@@ -16,12 +16,12 @@ from gen_client import unique_object
 
 STATES = {"PASS", "FAIL", "UNKNOWN", "SKIP", "NOT RUN"}
 CHECKS = {"config", "service", "listeners", "independent_login", "sudo", "external_client",
-          "family_enforcement", "provider_rules"}
+          "family_enforcement", "server_log_corroboration", "provider_rules"}
 SLUG = r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}"
 FIELDS = {"schema", "observed", "alias", "ssh_port", "host_key", "platform", "provider", "region",
           "os", "arch", "sing_box", "mode", "path", "initial_user", "admin", "account_action",
           "tcp", "udp", "target_mode", "target_name", "certificate", "cert_name", "families",
-          "firewall", "provider_ports", "clients", "backups", "features", "checks", "outstanding"}
+          "firewall", "provider_ports", "clients", "config_file", "backups", "features", "checks", "outstanding"}
 ISSUES = {"verify_external_client", "verify_family", "verify_provider_rules", "set_password_in_tty",
           "inspect_config", "verify_sudo", "verify_identity", "verify_listener", "review_privately"}
 GENESIS = "0" * 64
@@ -86,6 +86,7 @@ def validate(record):
         require(isinstance(item, dict) and set(item) == {"app", "file"})
         simple(item["app"], SLUG)
         path_ref(item["file"])
+    path_ref(record["config_file"])
     for item in record["backups"]:
         path_ref(item)
     checks = record["checks"]

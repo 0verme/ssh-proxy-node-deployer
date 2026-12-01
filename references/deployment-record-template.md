@@ -64,6 +64,7 @@ The example below is synthetic. Replace it from fresh observations through a pri
       "file": "/private/example/delivery/sing-box.json"
     }
   ],
+  "config_file": "/etc/sing-box/config.json",
   "backups": [
     "/private/example/rollback"
   ],
@@ -75,6 +76,7 @@ The example below is synthetic. Replace it from fresh observations through a pri
     "independent_login": "PASS",
     "sudo": "PASS",
     "external_client": "NOT RUN",
+    "server_log_corroboration": "UNKNOWN",
     "family_enforcement": "NOT RUN",
     "provider_rules": "UNKNOWN"
   },
