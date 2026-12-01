@@ -33,7 +33,7 @@ This file is the core contract. Topic detail lives in `references/` and is loade
 | A domain endpoint or a non-default REALITY target is selected | [references/expert-domain-reality.md](references/expert-domain-reality.md) |
 | A deployment step fails or a client cannot connect | [references/troubleshooting.md](references/troubleshooting.md) |
 
-Two bundled helpers cover the most repeated work: `scripts/audit.sh` (read-only host audit, run on the target over SSH) and `scripts/verify.sh` (read-only post-deployment checks, run on the target). Client files are generated with `scripts/gen_client.py`, never improvised by hand. All three are read-only or local-generation tools; installation and every other write still follow this file step by step.
+For any bundled helper, first read [references/helper-usage.md](references/helper-usage.md) for its inputs, runtime dependencies and evidence boundaries. Two bundled helpers cover the most repeated work: `scripts/audit.sh` (read-only host audit, run on the target over SSH) and `scripts/verify.sh` (read-only post-deployment checks, run on the target). Client files are generated with `scripts/gen_client.py`, never improvised by hand. All three are read-only or local-generation tools; installation and every other write still follow this file step by step.
 
 ## Default fast lane
 
@@ -119,7 +119,7 @@ If the SSH target or login method is missing, ask only for that detail. Validate
 - Host firewall and existing rules. Keep these separate from cloud-provider firewall/security-group rules, which may not be visible over SSH.
 - Services or configurations that a deployment might overwrite.
 
-Collect these items in one SSH session with `scripts/audit.sh` where the environment allows it; the script is read-only and only gathers this list. Do not perform a broad OS upgrade. If the OS/architecture is unsupported by current official sing-box installation guidance, or a safe install would overwrite an unrelated service, explain the specific issue and pause before changing it.
+Collect these items in one SSH session with `scripts/audit.sh` where the environment allows it; the script is read-only. Treat an existing-node finding as a preservation gate. Resolve UNKNOWN mandatory evidence, container mappings, forwarding and provider-side scope separately before making a port or installation decision. Do not perform a broad OS upgrade. If the OS/architecture is unsupported by current official sing-box installation guidance, or a safe install would overwrite an unrelated service, explain the specific issue and pause before changing it.
 
 ### 2. Account initialization and independent verification
 
@@ -147,7 +147,7 @@ Opt-in only, never part of the default or fast-lane path. The full benchmark con
 ### 6. Verify and deliver
 
 - Check configuration validity, service health, listening sockets, firewall rules, and logs without exposing secrets.
-- Run `scripts/verify.sh` on the target for the server-side half of these checks where the environment allows it; it is read-only and changes nothing. Generate every client file with `scripts/gen_client.py` from the credentials created in this run; do not hand-write client YAML, links, or JSON.
+- Run `scripts/verify.sh` on the target for the server-side half of these checks where the environment allows it; select the exact TCP/UDP pairs in the plan. A FAIL or mandatory UNKNOWN blocks server acceptance; a server PASS still needs separate external testing. Generate every client file with `scripts/gen_client.py` from the credentials created in this run; use only the private local request file and a new private destination. Preserve eligible REALITY artifacts and report each withheld HY2 format. Do not hand-write client YAML, links, or JSON.
 - Test REALITY and HY2 over every available address family. Prefer a real client from outside the VPS. Label server-side self-tests separately from external tests; do not claim a handshake or usable tunnel without evidence.
 - When the deployment is meant to be single-family (for example IPv4-only egress), verify family enforcement through the tunnel and not only in the configuration: from the client, query an echo endpoint that exists only on the other family (for example an IPv6-only IP-echo host) and confirm it returns no result, and confirm the expected egress address on the deployed family.
 - If a real external client test cannot run from the operator's location for environmental reasons (for example the operator's own network egress is gateway-mediated and full handshakes time out there even though raw connections arrive), the sing-box service log showing real inbound connections from the client's public address on both protocols is acceptable corroborating evidence. Label it as server-side corroboration, never as a completed client test, and still ask the user to confirm from their own client at first use.

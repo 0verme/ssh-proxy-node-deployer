@@ -1,186 +1,241 @@
 #!/usr/bin/env python3
-"""gen_client.py — deterministic client-file generator for ssh-proxy-node-deployer.
-
-Generates the client artifacts for one personal node from credentials that
-were created during the deployment run:
-
-  * share links (vless:// and hysteria2://)
-  * a Mihomo / Clash proxy snippet (YAML)
-  * a sing-box client configuration (JSON)
-
-The script is local-only and deterministic: same inputs, same outputs, no
-network access, no improvisation by the calling agent. It never emits
-`insecure: true` / `skip-cert-verify`: for a self-signed Hysteria2
-certificate, pass --hy2-ca with the path of the securely delivered
-certificate to pin into the sing-box client, and verify the identity per
-SKILL.md before handing the files over. Clients that cannot verify the
-self-signed identity must not receive an HY2 profile at all (SKILL.md).
-
-Example:
-  gen_client.py --name mynode --server 203.0.113.10 \
-      --uuid <uuid> --reality-pbk <public-key> --reality-sid <short-id> \
-      --reality-sni gateway.icloud.com \
-      --hy2-password <password> --hy2-obfs-password <obfs-secret> \
-      --out-dir ./client-files
-"""
-
+"""Generate selected client artifacts locally from a private request. See references/helper-usage.md."""
 import argparse
+import base64
+import hashlib
+import ipaddress
 import json
-import pathlib
+from pathlib import Path
+import re
+import ssl
+import subprocess
+import time
 import sys
-import urllib.parse
+from urllib.parse import quote, urlencode
+import uuid
+
+# Also support python3 -IB (isolated, no bytecode) from an installed bundle.
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from private_files import read_private, write_bundle
 
 
-def build_links(a):
-    links = []
-    if a.uuid and a.reality_pbk:
-        q = {
-            "encryption": "none",
-            "flow": "xtls-rprx-vision",
-            "security": "reality",
-            "sni": a.reality_sni,
-            "fp": "chrome",
-            "pbk": a.reality_pbk,
-            "sid": a.reality_sid,
-            "type": "tcp",
-        }
-        links.append(
-            "vless://{}@{}:{}?{}#{}".format(
-                a.uuid, a.server, a.reality_port,
-                urllib.parse.urlencode(q), urllib.parse.quote(a.name),
-            )
-        )
-    if a.hy2_password and a.hy2_obfs_password:
-        q = {
-            "obfs": "salamander",
-            "obfs-password": a.hy2_obfs_password,
-            "sni": a.hy2_sni,
-        }
-        links.append(
-            "hysteria2://{}@{}:{}?{}#{}".format(
-                urllib.parse.quote(a.hy2_password, safe=""), a.server, a.hy2_port,
-                urllib.parse.urlencode(q), urllib.parse.quote(a.name + "-hy2"),
-            )
-        )
-    return links
+def need(condition):
+    if not condition:
+        raise ValueError("invalid request")
 
 
-def build_mihomo(a):
-    lines = ["proxies:"]
-    if a.uuid and a.reality_pbk:
-        lines += [
-            f"  - name: {a.name}",
-            "    type: vless",
-            f"    server: {a.server}",
-            f"    port: {a.reality_port}",
-            f"    uuid: {a.uuid}",
-            "    network: tcp",
-            "    udp: true",
-            "    tls: true",
-            "    flow: xtls-rprx-vision",
-            f"    servername: {a.reality_sni}",
-            "    reality-opts:",
-            f"      public-key: {a.reality_pbk}",
-            f"      short-id: {a.reality_sid}",
-            "    client-fingerprint: chrome",
-        ]
-    if a.hy2_password and a.hy2_obfs_password:
-        lines += [
-            f"  - name: {a.name}-hy2",
-            "    type: hysteria2",
-            f"    server: {a.server}",
-            f"    port: {a.hy2_port}",
-            f"    password: {a.hy2_password}",
-            "    obfs: salamander",
-            f"    obfs-password: {a.hy2_obfs_password}",
-            f"    sni: {a.hy2_sni}",
-            "    # Self-signed server certificate: this client must verify the",
-            "    # server identity per SKILL.md (trusted certificate / pin). If it",
-            "    # cannot, do not deliver this HY2 entry; never add skip-cert-verify.",
-        ]
-    return "\n".join(lines) + "\n"
+def unique_object(pairs):
+    obj = dict(pairs)
+    need(len(obj) == len(pairs))
+    return obj
 
 
-def build_singbox(a):
-    outbounds = []
-    if a.uuid and a.reality_pbk:
-        outbounds.append({
-            "type": "vless",
-            "tag": a.name,
-            "server": a.server,
-            "server_port": a.reality_port,
-            "uuid": a.uuid,
-            "flow": "xtls-rprx-vision",
-            "tls": {
-                "enabled": True,
-                "server_name": a.reality_sni,
-                "utls": {"enabled": True, "fingerprint": "chrome"},
-                "reality": {
-                    "enabled": True,
-                    "public_key": a.reality_pbk,
-                    "short_id": a.reality_sid,
-                },
-            },
-        })
-    if a.hy2_password and a.hy2_obfs_password:
-        tls = {"enabled": True, "server_name": a.hy2_sni}
-        if a.hy2_ca:
-            tls["certificate_path"] = a.hy2_ca
-        outbounds.append({
-            "type": "hysteria2",
-            "tag": a.name + "-hy2",
-            "server": a.server,
-            "server_port": a.hy2_port,
-            "password": a.hy2_password,
-            "obfs": {"type": "salamander", "password": a.hy2_obfs_password},
-            "tls": tls,
-        })
-    outbounds.append({"type": "direct", "tag": "direct"})
-    return json.dumps({"outbounds": outbounds}, indent=2, ensure_ascii=False) + "\n"
+def fields(obj, required, optional=()):
+    need(isinstance(obj, dict) and set(required) <= obj.keys() <= set(required) | set(optional))
+
+
+def string(value, limit=1024):
+    need(isinstance(value, str) and 0 < len(value) <= limit and value.isprintable()
+         and bool(value.strip()))
+    return value
+
+
+def endpoint(value):
+    string(value, 253)
+    need("%" not in value)
+    try:
+        return str(ipaddress.ip_address(value))
+    except ValueError:
+        need(not re.fullmatch(r"[\d.]+", value) and all(
+            re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?", label)
+            for label in value.split(".")))
+        return value
+
+
+def port(obj):
+    value = obj.get("port", 443)
+    need(type(value) is int and 1 <= value <= 65535)
+    return value
+
+
+def reality_fields(obj):
+    fields(obj, ("uuid", "public_key", "short_id", "sni"), ("port",))
+    ident = uuid.UUID(string(obj["uuid"]))
+    need(str(ident) == obj["uuid"].lower() and ident.int != 0)
+    key = string(obj["public_key"])
+    need(re.fullmatch(r"[\w-]{43}", key, re.ASCII))
+    raw = base64.urlsafe_b64decode(key + "=")
+    need(any(raw) and base64.urlsafe_b64encode(raw).decode().rstrip("=") == key)
+    need(isinstance(obj["short_id"], str) and re.fullmatch(r"(?:[0-9a-fA-F]{2}){0,8}", obj["short_id"]))
+    endpoint(obj["sni"])
+    port(obj)
+
+
+def certificate_matches(pem, hostname):
+    # Only the selected public certificate reaches OpenSSL, via stdin.
+    # Accept exact SANs. An unsupported extension reader or unusual encoding
+    # withholds this artifact without changing other requested protocols.
+    try:
+        result = subprocess.run(
+            ["openssl", "x509", "-noout", "-dates", "-ext", "subjectAltName"],
+            input=pem.encode("ascii"), capture_output=True, timeout=5)
+        if result.returncode or result.stderr:
+            return False
+        dates, sans = {}, []
+        for line in result.stdout.decode("ascii").splitlines():
+            if line.startswith(("notBefore=", "notAfter=")):
+                key, value = line.split("=", 1)
+                dates[key] = ssl.cert_time_to_seconds(value)
+            elif line.startswith(" "):
+                sans.extend(item.strip() for item in line.split(","))
+        if not dates["notBefore"] <= time.time() < dates["notAfter"]:
+            return False
+        try:
+            address = ipaddress.ip_address(hostname)
+        except ValueError:
+            return any(item.lower() == "dns:" + hostname.lower() for item in sans)
+        return any(ipaddress.ip_address(item[11:]) == address for item in sans if item.startswith("IP Address:"))
+    except (KeyError, ValueError, OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def hy2_anchor(obj):
+    """None withholds HY2; empty text selects the client's public root store."""
+    if obj.get("identity_verified") is not True:
+        return None
+    if obj.get("trust") == "acme":
+        if "certificate" not in obj and "sha256" not in obj:
+            return ""
+    elif obj.get("trust") == "self-signed":
+        pem = obj.get("certificate")
+        if not isinstance(pem, str) or not re.fullmatch(
+                r"-----BEGIN CERTIFICATE-----\n[A-Za-z0-9+/=\n]+\n-----END CERTIFICATE-----\n?", pem):
+            return None
+        try:
+            der = ssl.PEM_cert_to_DER_cert(pem)
+            if hashlib.sha256(der).hexdigest() == obj.get("sha256"):
+                ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT).load_verify_locations(cadata=pem)
+                if certificate_matches(pem, obj["sni"]):
+                    return pem
+        except (ValueError, ssl.SSLError):
+            pass
+    return None
+
+
+def link(scheme, user, server, number, params, label):
+    host = "[" + server + "]" if ":" in server else server
+    return f"{scheme}://{quote(user, safe='')}@{host}:{number}/?{urlencode(params)}#{quote(label, safe='')}\n"
+
+
+def reality_entry(fmt, name, server, r):
+    number = port(r)
+    if fmt == "vless-uri":
+        return link("vless", r["uuid"], server, number, dict(
+            encryption="none", flow="xtls-rprx-vision", security="reality", sni=r["sni"],
+            fp="chrome", pbk=r["public_key"], sid=r["short_id"], type="tcp"), name)
+    if fmt == "mihomo":
+        return {"type": "vless", "name": name, "server": server, "port": number, "uuid": r["uuid"],
+                "network": "tcp", "udp": True, "tls": True, "flow": "xtls-rprx-vision",
+                "servername": r["sni"], "client-fingerprint": "chrome",
+                "reality-opts": {"public-key": r["public_key"], "short-id": r["short_id"]}}
+    return {"type": "vless", "tag": name, "server": server, "server_port": number, "uuid": r["uuid"],
+            "flow": "xtls-rprx-vision", "tls": {"enabled": True, "server_name": r["sni"],
+            "utls": {"enabled": True, "fingerprint": "chrome"}, "reality": {
+                "enabled": True, "public_key": r["public_key"], "short_id": r["short_id"]}}}
+
+
+def hy2_entry(fmt, name, server, h, anchor):
+    number = port(h)
+    if fmt == "hysteria-uri":
+        return link("hysteria2", h["password"], server, number, {
+            "obfs": "salamander", "obfs-password": h["obfs_password"], "sni": h["sni"]}, name)
+    if fmt == "mihomo":
+        return {"type": "hysteria2", "name": name, "server": server, "port": number,
+                "password": h["password"], "obfs": "salamander",
+                "obfs-password": h["obfs_password"], "sni": h["sni"]}
+    tls = {"enabled": True, "server_name": h["sni"]}
+    if anchor:
+        tls["certificate"] = anchor
+    return {"type": "hysteria2", "tag": name, "server": server, "server_port": number,
+            "password": h["password"], "obfs": {"type": "salamander", "password": h["obfs_password"]},
+            "tls": tls}
+
+
+# Version-specific source evidence for HY2 is recorded in references/helper-usage.md.
+HY2_VERSIONS = {"sing-box": "1.14.7", "mihomo": "1.19.34", "hysteria-uri": "2.14.0"}
+FILENAMES = {"sing-box": "sing-box.json", "mihomo": "mihomo.yaml",
+             "vless-uri": "vless.txt", "hysteria-uri": "hysteria2.txt"}
+
+
+def generate(request):
+    fields(request, ("name", "server", "outputs"), ("reality", "hy2"))
+    name, server = string(request["name"], 128), endpoint(request["server"])
+    outputs = request["outputs"]
+    need(isinstance(outputs, dict) and outputs and outputs.keys() <= FILENAMES.keys())
+    need("hy2" in request or "reality" in request)
+    if "reality" in request:
+        reality_fields(request["reality"])
+    anchor = None
+    if "hy2" in request:
+        h = request["hy2"]
+        fields(h, ("password", "obfs_password", "sni"),
+               ("port", "trust", "identity_verified", "certificate", "sha256"))
+        string(h["password"])
+        string(h["obfs_password"])
+        endpoint(h["sni"])
+        port(h)
+        anchor = hy2_anchor(h)
+
+    artifacts, withheld = {}, []
+    for fmt, version in outputs.items():
+        string(version, 128)
+        entries = []
+        if "reality" in request and fmt != "hysteria-uri":
+            entries.append(reality_entry(fmt, name, server, request["reality"]))
+        if "hy2" in request and fmt != "vless-uri":
+            if version == HY2_VERSIONS[fmt] and anchor is not None and (not anchor or fmt == "sing-box"):
+                entries.append(hy2_entry(fmt, name + "-hy2", server, h, anchor))
+            else:
+                withheld.append(fmt + " HY2: trust or version evidence unavailable")
+        if not entries:
+            if fmt in ("hysteria-uri", "vless-uri") and (
+                    ("hy2" if fmt == "hysteria-uri" else "reality") not in request):
+                withheld.append(fmt + ": requested protocol absent")
+            continue
+        if fmt.endswith("-uri"):
+            content = entries[0]
+        else:
+            # JSON is a structured YAML 1.2 representation, including quoted scalars.
+            key = "proxies" if fmt == "mihomo" else "outbounds"
+            content = json.dumps({key: entries}, ensure_ascii=False, indent=2) + "\n"
+        artifacts[FILENAMES[fmt]] = content
+    return artifacts, withheld
+
+
+class PrivateParser(argparse.ArgumentParser):
+    def error(self, message):
+        self.exit(2, "Invalid arguments. Use --help for the private-file interface.\n")
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--name", required=True, help="node label used in file names and proxy names")
-    ap.add_argument("--server", required=True, help="server address (IP or the authorized domain endpoint)")
-    ap.add_argument("--uuid")
-    ap.add_argument("--reality-pbk")
-    ap.add_argument("--reality-sid", default="")
-    ap.add_argument("--reality-sni", default="gateway.icloud.com")
-    ap.add_argument("--reality-port", type=int, default=443)
-    ap.add_argument("--hy2-password")
-    ap.add_argument("--hy2-obfs-password")
-    ap.add_argument("--hy2-sni", default="", help="certificate hostname for Hysteria2 (defaults to --server)")
-    ap.add_argument("--hy2-port", type=int, default=443)
-    ap.add_argument("--hy2-ca", default="", help="path of the securely delivered self-signed certificate to trust in the sing-box client")
-    ap.add_argument("--out-dir", default="", help="write files here (created if needed); default: print to stdout")
-    a = ap.parse_args()
-
-    if not a.hy2_sni:
-        a.hy2_sni = a.server
-    if bool(a.uuid) != bool(a.reality_pbk):
-        ap.error("--uuid and --reality-pbk must be given together")
-    if bool(a.hy2_password) != bool(a.hy2_obfs_password):
-        ap.error("--hy2-password and --hy2-obfs-password must be given together")
-    if not a.uuid and not a.hy2_password:
-        ap.error("nothing to generate: provide the REALITY pair and/or the Hysteria2 pair")
-
-    artifacts = {
-        f"{a.name}-links.txt": "\n".join(build_links(a)) + "\n",
-        f"{a.name}-mihomo.yaml": build_mihomo(a),
-        f"{a.name}-sing-box.json": build_singbox(a),
-    }
-    if a.out_dir:
-        out = pathlib.Path(a.out_dir)
-        out.mkdir(parents=True, exist_ok=True)
-        for fname, content in artifacts.items():
-            (out / fname).write_text(content, encoding="utf-8")
-            print(f"wrote {out / fname}")
-    else:
-        for fname, content in artifacts.items():
-            print(f"===== {fname} =====")
-            print(content, end="")
-    return 0
+    parser = PrivateParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("--input", required=True, help="absolute path to owner-only request JSON")
+    parser.add_argument("--out-dir", required=True, help="new bundle directory under a private parent")
+    parser.add_argument("--private-location-verified", required=True, action="store_true",
+                        help="operator verified both paths are private, outside repositories and served roots")
+    args = parser.parse_args()
+    try:
+        artifacts, withheld = generate(json.loads(read_private(args.input), object_pairs_hook=unique_object))
+        write_bundle(args.out_dir, artifacts)
+    except (OSError, ValueError, TypeError, RecursionError, AttributeError, NotImplementedError):
+        print("Request, privacy check or private publication failed. Verify the schema, paths and permissions.",
+              file=sys.stderr)
+        return 2
+    for warning in withheld:
+        print("WITHHELD " + warning, file=sys.stderr)
+    print("Published artifacts:", ", ".join(artifacts) if artifacts else "none")
+    return 3 if withheld else 0
 
 
 if __name__ == "__main__":

@@ -181,6 +181,16 @@ Other options include benchmarks, extra protocols, firewall and SSH changes, tun
 
 3. 会话报告融合怪完整评测，运行约 8 分 7 秒。The session reports a full Fusion Monster benchmark of about 8 minutes 7 seconds.
 
+## 脚本与验证 / Helpers and verification
+
+在已授权的 Linux 主机上，`audit.sh` 收集只读证据，`verify.sh` 按选定的 TCP/UDP 端口检查运行中的服务、配置和监听归属。必需证据为 `FAIL` 或 `UNKNOWN` 时停止验收；`SKIP` 会说明原因。服务端通过后，仍需单独验证客户端握手和隧道。
+
+On the authorized Linux host, `audit.sh` collects read-only evidence. `verify.sh` checks the running service, configuration and listener owners for the selected TCP/UDP ports. A mandatory `FAIL` or `UNKNOWN` blocks acceptance. Each `SKIP` gives a reason. Client handshake and tunnel verification remain separate.
+
+在本机通过安全渠道准备私有 JSON 请求，再运行 `python3 -IB scripts/gen_client.py --input PATH --out-dir NEW_DIR --private-location-verified`。两处路径须在仓库和 Web 服务目录外。只生成所选格式；证书信任或客户端版本证据不足时，保留可交付的 REALITY 文件，并报告暂缓交付的 HY2 格式。退出码 3 表示有暂缓项。具体字段、受支持版本和离线测试入口见[脚本说明](references/helper-usage.md)与[测试工作流](.github/workflows/tests.yml)。
+
+On the local device, prepare a private JSON request through a secure channel, then run `python3 -IB scripts/gen_client.py --input PATH --out-dir NEW_DIR --private-location-verified`. Both paths must be outside repositories and served roots. Only selected formats are generated. Missing certificate or client-version evidence withholds the affected HY2 output while preserving eligible REALITY artifacts. Exit 3 reports withheld items. [Helper interface and reviewed versions](references/helper-usage.md) · [Offline test workflow](.github/workflows/tests.yml)
+
 ## 安全与文档 / Security and documentation
 
 - [SKILL.md](SKILL.md)：执行规范、账户初始化、SSH 检查、证书验证与可选功能。Execution contract, account initialization, SSH checks, certificate verification, and optional features.

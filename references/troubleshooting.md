@@ -34,3 +34,8 @@
 ## REALITY or domain-endpoint problems
 
 - Target verification, candidate discovery, and the domain contract: [expert-domain-reality.md](expert-domain-reality.md). A shared ASN or subnet is not a security guarantee, and a failed or cancelled target selection leaves the existing configuration untouched.
+
+
+## The helper reports UNKNOWN or withholds a client file
+
+Use the named check and its reason to collect missing evidence locally. For a unit/config mismatch, inspect the MainPID and its actual configuration sources before considering a restart. For an unreviewed HY2 client version or certificate mismatch, keep the eligible REALITY output, verify the target build and identity, and use a new private destination for an approved retry. [Helper interface and evidence scopes](helper-usage.md)

@@ -13,6 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SKILL = (ROOT / "SKILL.md").read_text(encoding="utf-8")
 AUDIT = (ROOT / "scripts" / "audit.sh").read_text(encoding="utf-8")
+HOST = (ROOT / "scripts" / "host_checks.py").read_text(encoding="utf-8")
 VERIFY = (ROOT / "scripts" / "verify.sh").read_text(encoding="utf-8")
 GEN = (ROOT / "scripts" / "gen_client.py").read_text(encoding="utf-8")
 
@@ -54,14 +55,14 @@ class ScriptContractTests(unittest.TestCase):
         self.assertIn("read-only", AUDIT)
         for forbidden in ("systemctl restart", "systemctl start", "apt-get", "apt install", "useradd", "curl ", "wget "):
             with self.subTest(forbidden=forbidden):
-                self.assertNotIn(forbidden, AUDIT)
+                self.assertNotIn(forbidden, AUDIT + HOST)
 
     def test_verify_is_read_only_and_keeps_hard_gate(self):
         self.assertIn("read-only", VERIFY)
         self.assertIn("sing-box check", VERIFY)
         self.assertIn("hard gate", VERIFY)
-        self.assertNotIn("systemctl restart", VERIFY)
-        self.assertNotIn("systemctl start", VERIFY)
+        self.assertNotIn("systemctl restart", VERIFY + HOST)
+        self.assertNotIn("systemctl start", VERIFY + HOST)
 
     def test_gen_client_never_emits_insecure_flags(self):
         self.assertNotIn('"insecure": True', GEN)
@@ -88,13 +89,7 @@ class EvalsAndCiTests(unittest.TestCase):
             self.assertTrue(e["prompt"] and e["expected_output"] and e["assertions"])
 
     def test_ci_runs_contract_tests(self):
-        # The workflow ships as a template: the GitHub App integration used by
-        # the maintainer's agent cannot create files under .github/workflows/,
-        # so the repository owner activates it by copying ci/tests-workflow.yml
-        # to .github/workflows/tests.yml (see the file's header comment).
         ci_path = ROOT / ".github" / "workflows" / "tests.yml"
-        if not ci_path.exists():
-            ci_path = ROOT / "ci" / "tests-workflow.yml"
         ci = ci_path.read_text(encoding="utf-8")
         self.assertIn("unittest discover", ci)
         self.assertIn("bash -n scripts/audit.sh", ci)
