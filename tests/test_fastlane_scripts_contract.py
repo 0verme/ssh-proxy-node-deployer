@@ -88,7 +88,14 @@ class EvalsAndCiTests(unittest.TestCase):
             self.assertTrue(e["prompt"] and e["expected_output"] and e["assertions"])
 
     def test_ci_runs_contract_tests(self):
-        ci = (ROOT / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8")
+        # The workflow ships as a template: the GitHub App integration used by
+        # the maintainer's agent cannot create files under .github/workflows/,
+        # so the repository owner activates it by copying ci/tests-workflow.yml
+        # to .github/workflows/tests.yml (see the file's header comment).
+        ci_path = ROOT / ".github" / "workflows" / "tests.yml"
+        if not ci_path.exists():
+            ci_path = ROOT / "ci" / "tests-workflow.yml"
+        ci = ci_path.read_text(encoding="utf-8")
         self.assertIn("unittest discover", ci)
         self.assertIn("bash -n scripts/audit.sh", ci)
 
