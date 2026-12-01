@@ -18,12 +18,16 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.11'
+      - name: Verify complete pinned package
+        run: python3 -IB tools/check_package.py "$(git rev-parse HEAD)"
       - name: Run contracts and offline helper regressions
-        run: python3 -m unittest discover -s tests -v
+        run: python3 -B -m unittest discover -s tests -v
       - name: Check syntax
         run: |
           bash -n scripts/audit.sh
           bash -n scripts/verify.sh
           python3 -m py_compile scripts/*.py
-      - name: Validate eval inventory
-        run: python3 -c "import json; assert len(json.load(open('evals/evals.json'))['evals']) >= 8"
+      - name: Evaluate synthetic decision traces
+        run: |
+          python3 -B evals/run.py schema
+          python3 -B evals/run.py simulate

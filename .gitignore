@@ -12,5 +12,6 @@ outputs/
 test_result.txt
 goecs*
 *.log
-
-
+__pycache__/
+record.json
+records/

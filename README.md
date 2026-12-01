@@ -14,17 +14,16 @@ An Agent Skill for inspecting and deploying a personal sing-box node over SSH.
 
 ### 1. 安装或仅用于当前任务
 
-将以下提示词发送给 Agent：
+从仓库选择一个完整提交（40 位 SHA），在本机新目录检出整包并验证。同一任务中的入口、引用、脚本和导入模块都来自该提交。[固定版本操作步骤](references/distribution.md)
 
-```text
-请从 https://github.com/0verme/ssh-proxy-node-deployer 安装 ssh-proxy-node-deployer Skill，入口是根目录 SKILL.md。使用当前平台的标准安装方式并告诉我如何调用；如已存在同名 Skill，先告诉我更新方式，不要覆盖。如不支持持久安装，请仅在当前任务读取并遵循，勿声称已安装。
-```
+| 用法 | 在 Agent 中要求的操作 |
+| --- | --- |
+| 持久安装 | 验证整包后放入平台支持的 Skill 目录，刷新发现并核对实际入口与提交。 |
+| 临时执行 | 使用独立检出目录的绝对路径加载 SKILL.md，按需读取同版本引用。任务结束即可停用。 |
+| 更新 | 在另一个目录验证新提交，保留旧版本和本地修改。待使用中的会话结束，再整目录切换并复验。 |
+| 只读聊天 | 从同一提交读取入口和引用，解释流程；未执行的检查标记 NOT RUN。无安全 SSH、凭据输入或私有输出能力时，说明受限步骤。 |
 
-无需安装，仅在当前任务使用：
-
-```text
-请读取 https://raw.githubusercontent.com/0verme/ssh-proxy-node-deployer/main/SKILL.md，并仅在本次任务中遵循它。
-```
+可直接发送：“请从 https://github.com/0verme/ssh-proxy-node-deployer 解析并记录完整提交，按该提交的 references/distribution.md 验证整包，仅在本任务加载；告诉我版本和可以实际执行哪些步骤。”
 
 ### 2. 选择模式并发送提示词
 
@@ -54,21 +53,7 @@ OPTIONAL_FEATURES=none
 
 ### 3. 在 Muse 中使用
 
-本 Skill 已在 Muse 上完成真实部署验证。在 Muse 中使用时，除上面的通用步骤外，注意四点：
-
-- **临时用不用装**：直接在对话里发送仓库链接并说明用这个 Skill 部署，Muse 会在当前任务读取并遵循 SKILL.md；只有想在后续对话反复调用时，才让它保存为自定义 Skill。不要把“本次任务读取”当成“已持久安装”。
-- **先放行出站 SSH**：Muse 运行环境的出站 SSH 可能被平台权限层拦截，拦截方的应答甚至会让端口看起来“可达”。开始前先在 Muse 的权限设置中放行 SSH / 远程连接；若连通性结果与本地测试矛盾，先怀疑这一层，不要急着判断服务器或 IP 有问题。
-- **高手模式的别名在你的设备上**：SSH Host 别名和密钥在你自己设备的 SSH 配置里，Muse 的云端环境默认读不到。要么让 Muse 通过你的设备执行，要么按新手模式把服务器地址、初始用户和端口给齐。
-- **凭据走安全录入**：密码通过 Muse 提供的安全录入方式提供，不要发在聊天里；生成的客户端配置是私密凭据，确认它落在仓库外的私有位置后再下载使用。
-
-给 Muse 的一句话提示词：
-
-```text
-用这个 Skill 部署我的节点：https://github.com/0verme/ssh-proxy-node-deployer
-先完整读取根目录 SKILL.md，仅在本次任务遵循。新手模式，CLIENT=<客户端名称>。
-服务器地址、SSH 用户和端口如下：<填写>；密码我用安全录入给你，不要让我发在聊天里。
-先做只读检查并展示计划，等我确认后再动手；连通性测试请标注测试位置。
-```
+项目保留了此前 Muse 会话的截图。本轮离线验证覆盖本地文件布局；Muse 的 V2 原生发现、持久安装和端到端部署尚未验证。让 Muse 先报告固定提交、能否取得全部依赖，以及实际执行命令的位置。云端通常无法直接使用你设备上的 SSH 别名和密钥；出站 SSH 权限层也可能代答 TCP 探测。通过可信设备验证路径，只通过安全、无记录渠道输入凭据，确认私有交付位置。若只能阅读，按只读聊天使用。
 
 ## English Quick Start
 
@@ -76,17 +61,16 @@ This is an **Agent Skill**, not a one-click installer. Use it only on Linux serv
 
 ### 1. Install or use for this task only
 
-Send this prompt to your agent:
+Select a full commit (40-character SHA), check out the entire repository in a new local directory and verify it. Keep the entry point, references, scripts and sibling imports on that commit throughout the session. [Pinned checkout and verification commands](references/distribution.md)
 
-```text
-Install the ssh-proxy-node-deployer Skill from https://github.com/0verme/ssh-proxy-node-deployer; its entry point is SKILL.md at the repository root. Use this platform's standard installation method and explain how to invoke it. If it already exists, explain how to update it before overwriting. If persistent installation is unsupported, read and follow it for this task only; do not claim it was installed.
-```
+| Use | What to ask the agent to do |
+| --- | --- |
+| Persistent install | Place the verified folder in a supported skill root, refresh discovery and verify the resolved path and commit. |
+| One-off execution | Load SKILL.md from the absolute path of a separate pinned checkout and resolve references there. |
+| Update | Verify a second checkout, preserve the old version and local edits, switch entire directories between sessions and verify again. |
+| Read-only chat | Read at one immutable commit, explain the workflow and label unperformed checks NOT RUN. Identify steps blocked by missing SSH, secure entry or private output. |
 
-For this task only, without installation:
-
-```text
-Read https://raw.githubusercontent.com/0verme/ssh-proxy-node-deployer/main/SKILL.md and follow it for this task only.
-```
+Example prompt: “Resolve and record a full commit from https://github.com/0verme/ssh-proxy-node-deployer. Follow references/distribution.md at that commit to verify the complete checkout for this task. Report the version and which steps you can execute.”
 
 ### 2. Choose a mode and send a prompt
 
@@ -116,21 +100,7 @@ The agent asks for the client and any other details required by your selections.
 
 ### 3. Using it with Muse
 
-This Skill has been verified in real deployments driven by Muse. When using it in Muse, four points apply on top of the generic steps above:
-
-- **No installation needed for one-off use**: paste the repository link in chat and say you want to deploy with this Skill; Muse reads and follows SKILL.md for the current task. Ask it to save the Skill for reuse only if you plan to invoke it across conversations, and do not treat "read for this task" as a persistent installation.
-- **Allow outbound SSH first**: outbound SSH from Muse's environment can be blocked by the platform's permission layer, and a blocker's response can even make a port look "reachable". Allow SSH / remote connections in Muse's permission settings before starting; if connectivity results contradict a local test, suspect this layer first instead of concluding the server or its IP is at fault.
-- **Expert-mode aliases live on your device**: SSH Host aliases and keys are in your own device's SSH configuration, which Muse's cloud environment cannot read by default. Either have Muse work through your device, or provide the server address, initial user, and port and use Beginner mode.
-- **Credentials go through secure entry**: provide passwords through Muse's secure entry flow, never in chat. Generated client profiles are private credentials; confirm they land in a private location outside the repository before downloading and using them.
-
-A one-message prompt for Muse:
-
-```text
-Deploy my node with this Skill: https://github.com/0verme/ssh-proxy-node-deployer
-Read SKILL.md at the repository root in full and follow it for this task only. Beginner mode, CLIENT=<client name>.
-Server address, SSH user, and port: <fill in>. I will provide the password through secure entry; do not ask me to paste it in chat.
-Run read-only checks first, show me the plan, and wait for my confirmation before making changes. Label the test location for every connectivity result.
-```
+The project includes screenshots from earlier Muse sessions. Offline V2 checks cover the local package layout. Native Muse discovery, persistent installation and end-to-end deployment on V2 are unverified. Ask Muse to report the selected commit, access to all dependencies and the actual execution device. Cloud sessions may lack your device's SSH aliases and keys. A platform permission layer can answer a connectivity probe. Verify the direct path, secure non-recording credential channel and private output location. Use the reading workflow when only document access is available.
 
 ## 默认行为 / Defaults
 
@@ -196,7 +166,9 @@ On the local device, prepare a private JSON request through a secure channel, th
 - [SKILL.md](SKILL.md)：执行规范、账户初始化、SSH 检查、证书验证与可选功能。Execution contract, account initialization, SSH checks, certificate verification, and optional features.
 - [references/](references/)：按需读取的权威细则——账户初始化、SSH 预检、可选功能、高手域名/REALITY 契约、排障索引与部署记录模板。Routed references read on demand: account initialization, SSH prechecks, optional features, the expert domain/REALITY contract, a troubleshooting index, and the deployment-record template.
 - [scripts/](scripts/)：`audit.sh` / `verify.sh` 只读采集与验收脚本，`gen_client.py` 确定性生成客户端文件。Read-only audit/verify scripts plus a deterministic client-file generator.
-- [evals/evals.json](evals/evals.json)：行为评测场景，配合 [验收用例](tests/) 使用。Behavioural evaluation scenarios, alongside the acceptance material in tests/.
+- [行为评测 / Behavioral evals](evals/README.md)：`python3 -B evals/run.py simulate` 执行模拟轨迹；真实模型单独计分，未运行标记 NOT RUN。Simulated traces and actual model decisions have separate denominators.
+- [私有记录 / Private history](references/deployment-record-template.md)：按已验证的主机身份查找，基于当前检查追加新修订。Lookup by verified host identity and append reviewed observations without overwriting history.
+- [服务商证据 / Provider evidence](references/provider-evidence.md)：区分主机、控制面和客户端证据，注明现场观察的范围。Separate guest, control-plane and client evidence and qualify field observations.
 - SKILL.md 已拆分为瘦核心 + references：满足“新手模式 + 全新服务器 + 全部默认 + 客户端已定”时走其中的 **Default fast lane**（合并问答与确认轮次，不删任何安全检查）。SKILL.md is now a slim core plus routed references; eligible default deployments follow its Default fast lane (fewer rounds, no safety check removed).
 - [验收用例 / Acceptance scenarios](tests/)：离线契约及验收材料，不能替代真实部署验证。Offline contracts and acceptance material do not prove a real deployment.
 - 分享日志前移除密码、私钥、UUID、订阅链接、真实 IP 等敏感信息；安全问题请通过 GitHub 私下联系维护者。Remove secrets and identifying server details before sharing logs; report security issues privately to the maintainer through GitHub.
