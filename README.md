@@ -52,6 +52,24 @@ OPTIONAL_FEATURES=none
 
 高手模式会在需要时询问客户端及所选功能的其他参数。只读评估时，可明确要求“仅检查并报告，不安装或修改配置”。
 
+### 3. 在 Muse 中使用
+
+本 Skill 已在 Muse 上完成真实部署验证。在 Muse 中使用时，除上面的通用步骤外，注意四点：
+
+- **临时用不用装**：直接在对话里发送仓库链接并说明用这个 Skill 部署，Muse 会在当前任务读取并遵循 SKILL.md；只有想在后续对话反复调用时，才让它保存为自定义 Skill。不要把“本次任务读取”当成“已持久安装”。
+- **先放行出站 SSH**：Muse 运行环境的出站 SSH 可能被平台权限层拦截，拦截方的应答甚至会让端口看起来“可达”。开始前先在 Muse 的权限设置中放行 SSH / 远程连接；若连通性结果与本地测试矛盾，先怀疑这一层，不要急着判断服务器或 IP 有问题。
+- **高手模式的别名在你的设备上**：SSH Host 别名和密钥在你自己设备的 SSH 配置里，Muse 的云端环境默认读不到。要么让 Muse 通过你的设备执行，要么按新手模式把服务器地址、初始用户和端口给齐。
+- **凭据走安全录入**：密码通过 Muse 提供的安全录入方式提供，不要发在聊天里；生成的客户端配置是私密凭据，确认它落在仓库外的私有位置后再下载使用。
+
+给 Muse 的一句话提示词：
+
+```text
+用这个 Skill 部署我的节点：https://github.com/0verme/ssh-proxy-node-deployer
+先完整读取根目录 SKILL.md，仅在本次任务遵循。新手模式，CLIENT=<客户端名称>。
+服务器地址、SSH 用户和端口如下：<填写>；密码我用安全录入给你，不要让我发在聊天里。
+先做只读检查并展示计划，等我确认后再动手；连通性测试请标注测试位置。
+```
+
 ## English Quick Start
 
 This is an **Agent Skill**, not a one-click installer. Use it only on Linux servers you own or are authorized to administer. [SKILL.md](SKILL.md) is the authoritative execution contract.
@@ -95,6 +113,24 @@ Follow SKILL.md for read-only checks, the plan, and required confirmations; pres
 ```
 
 The agent asks for the client and any other details required by your selections. For an assessment only, request read-only checks and no installation or configuration changes.
+
+### 3. Using it with Muse
+
+This Skill has been verified in real deployments driven by Muse. When using it in Muse, four points apply on top of the generic steps above:
+
+- **No installation needed for one-off use**: paste the repository link in chat and say you want to deploy with this Skill; Muse reads and follows SKILL.md for the current task. Ask it to save the Skill for reuse only if you plan to invoke it across conversations, and do not treat "read for this task" as a persistent installation.
+- **Allow outbound SSH first**: outbound SSH from Muse's environment can be blocked by the platform's permission layer, and a blocker's response can even make a port look "reachable". Allow SSH / remote connections in Muse's permission settings before starting; if connectivity results contradict a local test, suspect this layer first instead of concluding the server or its IP is at fault.
+- **Expert-mode aliases live on your device**: SSH Host aliases and keys are in your own device's SSH configuration, which Muse's cloud environment cannot read by default. Either have Muse work through your device, or provide the server address, initial user, and port and use Beginner mode.
+- **Credentials go through secure entry**: provide passwords through Muse's secure entry flow, never in chat. Generated client profiles are private credentials; confirm they land in a private location outside the repository before downloading and using them.
+
+A one-message prompt for Muse:
+
+```text
+Deploy my node with this Skill: https://github.com/0verme/ssh-proxy-node-deployer
+Read SKILL.md at the repository root in full and follow it for this task only. Beginner mode, CLIENT=<client name>.
+Server address, SSH user, and port: <fill in>. I will provide the password through secure entry; do not ask me to paste it in chat.
+Run read-only checks first, show me the plan, and wait for my confirmation before making changes. Label the test location for every connectivity result.
+```
 
 ## 默认行为 / Defaults
 

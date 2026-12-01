@@ -10,6 +10,17 @@ Use this skill when the user asks to deploy, rebuild, or maintain a personal pro
 
 Use the defaults below whenever the user leaves a deployment choice unspecified. Ask the mode question at onboarding unless the user already chose; otherwise ask only for missing connection details or when a concrete safety conflict needs the user's decision.
 
+## Capability preflight: declare what this environment can do
+
+This skill assumes an execution environment, not just a chat. Before collecting connection details or starting any check, verify the four capabilities below in the environment you will actually run commands in, and state the result briefly to the user. A capability you have not verified is unknown, not present.
+
+1. **Execution environment.** You can run a shell and an OpenSSH client, and you know which device and network your commands and probes will originate from. Connectivity results are labelled with that test location (see §0.1); a result from your environment is never presented as a result from the user's device or network.
+2. **Outbound SSH path.** Outbound SSH from your environment is not intercepted by a platform permission layer, sandbox, or gateway. If such a layer answers on the target's behalf, its response is not evidence about the server: a "reachable" result produced by an interceptor proves nothing about the port, and a refusal from it proves nothing either. When interception is possible and cannot be ruled out, say so before probing, and ask the user to grant the platform permission or to run the probe from a device whose path is direct.
+3. **Secure credential channel.** A secure, non-recording channel exists for every secret this deployment will touch: the initial login password if one is used, and — for any account initialization — a secure interactive TTY that can set and deliver the generated administrator password as required below. Name the channel you will use. If no such channel exists for a step, that step stops before any write, exactly as the credential rules below already require; discover this now, not when the step is reached.
+4. **Private output location.** You can write the generated client profiles and QR codes to a private location outside the repository and any public web root, with restrictive permissions where the platform supports them, and hand them to the user from there. If the only available output location is shared, logged, or inside the repository, stop before generating client files.
+
+If any capability is missing, report which one, what it blocks, and the available alternatives — for example running through the user's own device where their SSH configuration and keys live, or limiting the task to a read-only assessment — before the read-only inspection begins. Do not start a deployment you already know cannot finish, and do not silently substitute an unsafe channel (chat, command arguments, environment variables, ordinary files) for a missing secure one.
+
 ## Q&A onboarding: choose a connection mode first
 
 At the start of each deployment, ask this single-choice question in the user's language unless they already chose a mode: “新手模式：按初始 SSH 用户身份创建/复用 `vps` 或复用当前用户，并部署默认节点；高手模式：复用现有 SSH；如果只有 root 登录，可选择初始化管理员账号或暂停，并自定义高级选项。” Then follow the selected flow. In beginner mode, ask for the server address, the initial SSH username, and port (default `22`). In expert mode, ask for an existing SSH Host alias or configured target.
