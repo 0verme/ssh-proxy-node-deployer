@@ -1,0 +1,29 @@
+name: Offline helper checks
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Run contracts and offline helper regressions
+        run: python3 -m unittest discover -s tests -v
+      - name: Check syntax
+        run: |
+          bash -n scripts/audit.sh
+          bash -n scripts/verify.sh
+          python3 -m py_compile scripts/*.py
+      - name: Validate eval inventory
+        run: python3 -c "import json; assert len(json.load(open('evals/evals.json'))['evals']) >= 8"
