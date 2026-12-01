@@ -168,8 +168,8 @@ def running_check(root, pid, config, binary):
     if not os.path.samefile(proc_exe, binary):
         raise Failure("running executable differs from installed binary")
     sources, directories = config_args(args)
-    requested = mapped(root, config).resolve(strict=True)
-    files, paths = set(), []
+    requested = mapped(root, config)
+    files, snapshot = set(), {}
     proc = mapped(root, f"/proc/{pid}")
     stat_fields = (proc / "stat").read_text().rsplit(")", 1)[1].split()
     boot = next((row[6:] for row in (root / "proc/stat").read_text().splitlines() if row.startswith("btime ")), None)
@@ -178,30 +178,47 @@ def running_check(root, pid, config, binary):
     # btime has one-second resolution. Only timestamps strictly before this
     # lower bound can demonstrate that current sources predate the process.
     started = int(boot) + int(stat_fields[19]) / os.sysconf("SC_CLK_TCK")
+    def inspect(path):
+        # Keep the spelling from argv. resolve()/stat() erase the identity
+        # of a link. An older destination says nothing about when it was selected.
+        if path == root:
+            raise Unknown("filesystem root as config source is ambiguous")
+        current = root
+        for component in path.relative_to(root).parts:
+            current = current / component
+            st = current.lstat()
+            if stat.S_ISLNK(st.st_mode):
+                raise Unknown("configuration path contains a symbolic link")
+            if max(st.st_mtime, st.st_ctime) >= started:
+                raise Unknown("configuration changed since service start or timestamp is ambiguous")
+            identity = (st.st_dev, st.st_ino, st.st_mtime_ns, st.st_ctime_ns)
+            if snapshot.setdefault(current, identity) != identity:
+                raise Unknown("configuration path changed during inspection")
+        return st.st_mode
+
+    if not stat.S_ISREG(inspect(requested)):
+        raise Unknown("selected configuration is not a regular file")
     for flag, source in sources:
         path = mapped(root, source)
+        mode = inspect(path)
         if not os.path.samefile(path, proc / "root" / source.lstrip("/")):
             raise Unknown("service sees a different configuration filesystem")
-        paths.append(path)
-        if flag == "-c":
-            files.add(path.resolve(strict=True))
+        if flag == "-c" and stat.S_ISREG(mode):
+            files.add(path)
+        elif flag == "-C" and stat.S_ISDIR(mode):
+            for item in path.iterdir():
+                if item.suffix == ".json" and stat.S_ISREG(inspect(item)):
+                    files.add(item)
         else:
-            files.update(item.resolve(strict=True) for item in path.iterdir()
-                         if item.suffix == ".json" and item.is_file())
+            raise Unknown("unexpected configuration source type")
     if requested not in files:
         raise Failure("selected config outside running invocation")
-    snapshot = []
-    for path in sorted(set(paths) | files):
-        st = path.stat()
-        if max(st.st_mtime, st.st_ctime) >= started:
-            raise Unknown("configuration changed since service start or timestamp is ambiguous")
-        snapshot.append((path, st.st_dev, st.st_ino, st.st_mtime_ns, st.st_ctime_ns))
     options = []
     if directories:
         options.extend(("-D", directories[0]))
     for flag, source in sources:
         options.extend((flag, source))
-    return options, snapshot
+    return options, sorted(snapshot.items())
 
 
 def config_gate(binary, options, cwd):
