@@ -4,10 +4,12 @@ import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-SKILL = (ROOT / "SKILL.md").read_text(encoding="utf-8")
+SKILL = (ROOT / "SKILL.md").read_text(encoding="utf-8") + "\n" + "\n".join(
+    p.read_text(encoding="utf-8") for p in sorted((ROOT / "references").glob("*.md"))
+)
 README = (ROOT / "README.md").read_text(encoding="utf-8")
 MATRIX = (ROOT / "tests/domain-reality-acceptance.md").read_text(encoding="utf-8")
-CONTRACT = SKILL.split("## Expert domain and REALITY target contract", 1)[1].split("## Finish", 1)[0]
+CONTRACT = (ROOT / "references" / "expert-domain-reality.md").read_text(encoding="utf-8")
 
 class DomainRealityContractTests(unittest.TestCase):
     def require(self, *phrases):

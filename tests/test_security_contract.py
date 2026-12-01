@@ -2,7 +2,9 @@
 import unittest
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
-SKILL = (ROOT / "SKILL.md").read_text(encoding="utf-8")
+SKILL = (ROOT / "SKILL.md").read_text(encoding="utf-8") + "\n" + "\n".join(
+    p.read_text(encoding="utf-8") for p in sorted((ROOT / "references").glob("*.md"))
+)
 README = (ROOT / "README.md").read_text(encoding="utf-8")
 
 def reject_insecure_config(value):
