@@ -184,6 +184,55 @@ sys.exit(runpy.run_path(sys.argv[2])['main'](sys.argv[3:], Path(os.environ['FIXT
         (self.root / "proc/27/cmdline").unlink()
         self.assertIn("UNKNOWN running-config", self.call("verify", code=2))
 
+    def test_config_file_link(self):
+        config = self.root / "etc/sing-box/config.json"
+        config.rename(config.with_suffix(".old"))
+        config.symlink_to("config.old")
+        self.assertIn("UNKNOWN running-config", self.call("verify", code=2))
+        self.assertFalse(any(c[0] == "bwrap" for c in self.calls))
+
+    def test_config_parent_link(self):
+        directory = self.root / "etc/sing-box"
+        directory.rename(directory.with_name("versions"))
+        directory.symlink_to("versions")
+        self.assertIn("UNKNOWN running-config", self.call("verify", code=2))
+
+    def test_retarget_after_start_to_preexisting_config(self):
+        target = self.put("/etc/sing-box/older", "{}")
+        config = self.root / "etc/sing-box/config.json"
+        config.rename(config.with_suffix(".old"))
+        config.symlink_to("config.old")
+        # Put the process start bound strictly between target creation and relink.
+        start = int(time.time()) + 1
+        time.sleep(max(0, start - time.time()) + 0.02)
+        self.put("/proc/stat", f"btime {start - 200}")
+        config.unlink()
+        config.symlink_to(target.name)
+        self.assertLess(target.stat().st_ctime, start)
+        self.assertGreaterEqual(config.lstat().st_ctime, start)
+        self.assertIn("UNKNOWN running-config", self.call("verify", code=2))
+
+    def test_config_directory_linked_member(self):
+        member = self.root / "etc/sing-box/extra.json"
+        member.symlink_to("config.json")
+        self.put("/proc/27/cmdline", "sing-box\0run\0-C\0/etc/sing-box\0")
+        self.command("sing-box check -C /etc/sing-box")
+        self.assertIn("UNKNOWN running-config", self.call("verify", code=2))
+
+    def test_parent_link_switched_and_restored_during_collection(self):
+        # Model an external change during the probe. Content, inode and final
+        # spelling of the config file all stay the same across the two reads.
+        self.tool("journalctl", """import os, sys
+from pathlib import Path
+directory = Path(os.environ["FIXTURE"]) / "host/etc/sing-box"
+other = directory.with_name("moved")
+directory.rename(other)
+directory.symlink_to(other)
+directory.unlink()
+other.rename(directory)
+""" + COMMAND)
+        self.assertIn("UNKNOWN service-recheck", self.call("verify", code=2))
+
     def test_conditional_ssh_and_concurrent_legacy_firewall(self):
         self.fresh()
         self.put("/etc/ssh/other.conf", "Match User admin\n PasswordAuthentication no")

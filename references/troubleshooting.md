@@ -4,14 +4,13 @@
 
 ## Client cannot connect, server-side state looks clean
 
-1. **Provider panel firewall / security group first.** Check the hosting provider's panel rules for the node ports (default `443/tcp` and `443/udp`) before touching the sing-box configuration. This layer cannot be inspected over SSH, and an inactive host firewall (for example ufw) says nothing about it. (Field case, 2026-11-28: host state was fully clean; the provider panel was the blocking layer.)
+1. **Provider panel firewall / security group first.** Check the hosting provider's panel rules for the node ports (default `443/tcp` and `443/udp`) before touching the sing-box configuration. This layer cannot be inspected over SSH, and an inactive host firewall (for example ufw) says nothing about it. [Provider evidence](provider-evidence.md)
 2. Host firewall rules and listeners (Workflow §5–§6 in SKILL.md).
 3. Only then debug the sing-box configuration and protocol parameters.
 
 ## SSH keys or a new account "disappeared" right after setup
 
-- Suspect a **provider post-provision race** on freshly provisioned instances: in one field case the first key installation was silently reverted within about 30 seconds (the new user's `.ssh` directory deleted, root's `authorized_keys` emptied) while the created account and an sshd drop-in persisted, with no agent, cron job, or timer explaining it.
-- Re-install, then follow the account reference: re-verify key presence after about 60 seconds and again before any SSH hardening. Keys that survive 15+ minutes, multiple sessions, and an sshd restart are durable.
+- Check for a provisioning race and repeat the delayed and pre-hardening verification in the [account contract](account-initialization.md). [Provider observations](provider-evidence.md)
 
 ## `sing-box check` rejects the generated configuration
 
@@ -20,7 +19,7 @@
 
 ## sing-box download checksum file returns 404
 
-- The official sing-box GitHub release publishes no `.sha256sum` asset (observed on two deployments). Verify the tarball's SHA256 against the asset digest returned by the GitHub API for that release instead.
+- Two project deployments reported a missing checksum asset. Inspect the actual release and compare SHA-256 to its published digest for the exact asset. Stop installation if provenance cannot be verified. [GitHub release asset metadata](https://docs.github.com/en/rest/releases/assets#get-a-release-asset)
 
 ## External client test cannot run from the operator's location
 
