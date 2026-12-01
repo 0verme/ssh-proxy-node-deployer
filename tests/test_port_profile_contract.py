@@ -6,7 +6,9 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SKILL = (ROOT / "SKILL.md").read_text(encoding="utf-8")
+SKILL = (ROOT / "SKILL.md").read_text(encoding="utf-8") + "\n" + "\n".join(
+    p.read_text(encoding="utf-8") for p in sorted((ROOT / "references").glob("*.md"))
+)
 README = (ROOT / "README.md").read_text(encoding="utf-8")
 ACCEPTANCE = (ROOT / "tests" / "port-profile-acceptance.md").read_text(encoding="utf-8")
 
